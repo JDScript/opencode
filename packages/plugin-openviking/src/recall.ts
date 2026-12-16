@@ -19,6 +19,7 @@ const MARKER = "<openviking-context"
  */
 export async function inject(ctx: Plugin.Context, event: SessionPrompt) {
   const state = await Runtime.session(ctx, event.sessionID)
+  if (!state) return
   if (state.recalled.has(event.messageID)) return
   state.recalled.add(event.messageID)
   const cfg = Runtime.config(state.directory)
@@ -27,7 +28,7 @@ export async function inject(ctx: Plugin.Context, event: SessionPrompt) {
   if (!(await Runtime.healthy(cfg))) return
 
   const blocks = [
-    ...(state.injected || cfg.noAutoInject || state.ov.includes("__subagent-") ? [] : [await sessionStart(cfg, state)]),
+    ...(state.injected || cfg.noAutoInject ? [] : [await sessionStart(cfg, state)]),
     ...(cfg.autoRecall?.enabled ? [await recall(cfg, state, event.prompt.text)] : []),
   ].flatMap((block) => (block ? [block] : []))
   if (!state.injected) {

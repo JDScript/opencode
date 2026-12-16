@@ -26,8 +26,9 @@ export async function capture(
   sessionID: Session.ID,
   options: { commit: boolean; reason: string },
 ): Promise<void> {
+  const state = await Runtime.session(ctx, sessionID)
+  if (!state) return
   return Runtime.serial(sessionID, async () => {
-    const state = await Runtime.session(ctx, sessionID)
     const cfg = Runtime.config(state.directory)
     if (!cfg.autoCapture) return
     const messages = await ctx.session.context({ sessionID })
@@ -71,6 +72,7 @@ export async function replay(cfg: Runtime.Config) {
   await replayPending(
     (endpoint, init = {}, opts = {}) => fetchJSON(cfg, endpoint, init, opts),
     (stage, data) => log("DEBUG", "pending", stage, data),
+    { shouldReplay: (ov) => !Runtime.isSubagentSessionId(ov) },
   )
 }
 

@@ -98,15 +98,22 @@ export function anyContext(directory?: string) {
   return (directory && contexts.get(directory)) || contexts.values().next().value
 }
 
-export async function session(ctx: Plugin.Context, sessionID: Session.ID): Promise<SessionState> {
+export function isSubagentSessionId(ov: string) {
+  return ov.includes("__subagent-")
+}
+
+/** Resolve memory state only for root sessions. */
+export async function session(ctx: Plugin.Context, sessionID: Session.ID): Promise<SessionState | undefined> {
   await store?.ready
   const existing = sessions.get(sessionID)
   if (existing) return existing
   const info = await ctx.session.get({ sessionID })
+  if (info.parentID) return
+  // Another hook may have initialized this session while the host lookup was pending.
+  const initialized = sessions.get(sessionID)
+  if (initialized) return initialized
   const state: SessionState = {
-    ov: info.parentID
-      ? deriveHarnessSessionId("oc-", info.parentID, `subagent-${sessionID}`)
-      : deriveHarnessSessionId("oc-", sessionID),
+    ov: deriveHarnessSessionId("oc-", sessionID),
     directory: info.location.directory,
     recalled: new Set(),
     updated: Date.now(),
@@ -116,9 +123,8 @@ export async function session(ctx: Plugin.Context, sessionID: Session.ID): Promi
 }
 
 export function forget(sessionID: string) {
-  sessions.delete(sessionID)
   chains.delete(sessionID)
-  save()
+  if (sessions.delete(sessionID)) save()
 }
 
 export function touch(state: SessionState) {
@@ -181,7 +187,7 @@ async function load(file: string) {
   if (!parsed || parsed.version !== 1) return
   const cutoff = Date.now() - RETENTION_MS
   for (const [id, entry] of Object.entries(parsed.sessions)) {
-    if (entry.updated < cutoff) continue
+    if (entry.updated < cutoff || isSubagentSessionId(entry.ov)) continue
     sessions.set(id, { ...entry, recalled: new Set() })
   }
   log("INFO", "persistence", "Capture state loaded", { count: sessions.size })
