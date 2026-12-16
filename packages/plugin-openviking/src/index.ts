@@ -48,6 +48,7 @@ export default Plugin.define({
       await ctx.session.hook("context", (event) =>
         guard("context", async () => {
           if (await Runtime.legacyActive(ctx)) return
+          if (!cfg.repoContext?.enabled || !(await Runtime.session(ctx, event.sessionID))) return
           const prompt = await repos.prompt()
           if (prompt) event.system.push({ type: "text", text: prompt })
         }),
@@ -130,6 +131,7 @@ const id = (value: string) => value as Session.ID
 async function created(ctx: Plugin.Context, sessionID: Session.ID) {
   if (await Runtime.legacyActive(ctx)) return
   const state = await Runtime.session(ctx, sessionID)
+  if (!state) return
   log("INFO", "event", "OpenViking session derived", { opencode_session: sessionID, openviking_session: state.ov })
   await Capture.replay(Runtime.config(state.directory))
 }

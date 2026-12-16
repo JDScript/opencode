@@ -9,5 +9,5 @@ export function enqueue(
 export function replayPending(
   fetchJSON: Fetcher,
   log: (stage: string, data?: unknown) => void,
-  options?: { consumeRetries?: boolean },
+  options?: { consumeRetries?: boolean; shouldReplay?: (sessionId: string) => boolean },
 ): Promise<unknown>

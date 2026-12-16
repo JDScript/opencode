@@ -374,6 +374,7 @@ export async function cleanStale() {
  *   a background drainer can keep retrying a transient failure without
  *   burning the session-start retry budget. Exhausted and non-retryable
  *   entries are deleted exactly as in the default mode.
+ * @param {Function} [options.shouldReplay] - skip entries whose session ID does not match.
  * @returns {{ replayed: number, failed: number, skipped: number, deferred: number }}
  */
 export async function replayPending(fetchJSON, log, options = {}) {
@@ -394,6 +395,10 @@ export async function replayPending(fetchJSON, log, options = {}) {
   let processed = 0;
 
   for (const { filename, entry } of pending) {
+    if (options.shouldReplay && !options.shouldReplay(entry.sessionId)) {
+      skipped++;
+      continue;
+    }
     if (processed >= replayLimit) {
       deferred++;
       continue;
